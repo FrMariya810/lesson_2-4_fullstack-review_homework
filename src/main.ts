@@ -2,9 +2,10 @@ import './style.css';
 import logoUrl from './workshop.svg';
 import type { Booking, BookingInput } from '../shared/booking.ts';
 import { MAX_SEATS_PER_BOOKING, SLOT_CAPACITY } from '../shared/slots.ts';
-import { cancelBooking, createBooking, getBookings } from './api.ts';
+import { ApiError, cancelBooking, createBooking, getBookings } from './api.ts';
 import { BookingCard } from './components/booking-card.ts';
 import { getFreeSeats } from '../shared/availability.ts';
+
 
 function find<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -101,6 +102,13 @@ async function submitBooking(): Promise<void> {
 
   try {
     const input = readBookingInput();
+    const freeSeats = getFreeSeats(bookings, input.slot);
+
+    if (input.seats > freeSeats) {
+      show(`На выбранном сеансе свободно мест: ${freeSeats}.`, true);
+      return;
+    }
+
     show('Сохраняем заявку…');
 
     const booking = await createBooking(input);
@@ -109,7 +117,19 @@ async function submitBooking(): Promise<void> {
     form.reset();
     show('Заявка создана.');
   } catch (error) {
-    show(`Не удалось создать заявку. ${reason(error)}`, true);
+    const failure = `Не удалось создать заявку. ${reason(error)}`;
+    show(failure, true);
+
+    if (error instanceof ApiError
+      && error.status === 409
+      && error.code === 'NOT_ENOUGH_SEATS') {
+      try {
+        bookings = await getBookings();
+        render();
+      } catch (refreshError) {
+        show(`${failure} Не удалось обновить список. ${reason(refreshError)}`, true);
+      }
+    }
   } finally {
     setBusy(false);
   }
@@ -140,4 +160,13 @@ form.addEventListener('submit', (event) => {
 });
 list.addEventListener('booking-refresh', () => { void loadBookings(); });
 refresh.addEventListener('click', () => { void loadBookings(); });
+list.addEventListener('booking-cancel', (event) => {
+  if (!(event instanceof CustomEvent)) return;
+
+  const detail: unknown = event.detail;
+  if (typeof detail === 'object' && detail !== null
+    && 'id' in detail && typeof detail.id === 'string') {
+    void cancel(detail.id);
+  }
+});
 void loadBookings();
