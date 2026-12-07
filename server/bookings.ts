@@ -7,7 +7,20 @@ import { MAX_SEATS_PER_BOOKING } from '../shared/slots.ts';
 
 // Чтение уже работает. Параметр url понадобится только для бонуса Д1.
 export async function listBookings(_url: URL): Promise<Booking[]> {
-  return store.list();
+  const slots = _url.searchParams.getAll('slot');
+
+  if (slots.length === 0) {
+    return store.list();
+  }
+
+  const slot = slots[0];
+
+  if (slots.length !== 1 || (slot !== 'morning' && slot !== 'evening')) {
+    throw new HttpError(400, 'INVALID_FILTER', 'Укажите один сеанс: morning или evening.');
+  }
+
+  const bookings = await store.list();
+  return bookings.filter((booking) => booking.slot === slot);
 }
 
 // HW-Б2: создание заявки. Тело запроса — недоверенный unknown.
