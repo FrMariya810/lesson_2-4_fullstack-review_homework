@@ -30,7 +30,7 @@ export function isBooking(value: unknown): value is Booking {
     && typeof row.name === 'string' && row.name.trim().length > 0
     && typeof row.seats === 'number' && Number.isInteger(row.seats)
     && row.seats >= 1 && row.seats <= MAX_SEATS_PER_BOOKING
-    && (row.status === 'new' || row.status === 'confirmed')
+        && (row.status === 'new' || row.status === 'confirmed' || row.status === 'cancelled')
     // HW-Б1: проверьте сеанс и допустите статус отменённой заявки.
     && row.source === 'web'
     && (row.slot === 'morning' || row.slot === 'evening');
